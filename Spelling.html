@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HR's Spelling Friend</title>
+    <style>
+        :root { --primary: #4CAF50; --secondary: #2196F3; --bg: #f4f7f6; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; background-color: var(--bg); color: #333; }
+        
+        /* Layout */
+        .container { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); min-height: 400px; }
+        .hidden { display: none !important; }
+        .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+        h1, h2, h3 { margin: 0; color: #444; }
+
+        /* Buttons */
+        button { cursor: pointer; border: none; padding: 10px 20px; border-radius: 6px; font-size: 16px; transition: 0.2s; }
+        .btn-primary { background-color: var(--primary); color: white; }
+        .btn-primary:hover { background-color: #45a049; }
+        .btn-secondary { background-color: var(--secondary); color: white; }
+        .btn-secondary:hover { background-color: #1e88e5; }
+        .btn-danger { background-color: #ff5252; color: white; padding: 5px 10px; font-size: 12px; }
+        .btn-outline { background-color: transparent; border: 1px solid #ccc; color: #666; }
+
+        /* Form Elements */
+        input, select, textarea { width: 100%; padding: 10px; margin: 8px 0; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
+        textarea { height: 100px; font-family: inherit; }
+
+        /* Dashboard List */
+        .week-card { border: 1px solid #e0e0e0; border-radius: 8px; padding: 15px; margin-bottom: 15px; background: #fff; }
+        .week-header { display: flex; justify-content: space-between; align-items: center; }
+        .week-actions { margin-top: 10px; display: flex; gap: 10px; }
+        .tag { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 12px; background: #eee; color: #555; }
+        
+        /* History Section */
+        .history-log { margin-top: 15px; background: #fafafa; padding: 10px; border-radius: 6px; border-left: 4px solid var(--secondary); display: none; }
+        .history-item { border-bottom: 1px solid #eee; padding: 8px 0; font-size: 14px; }
+        .history-item:last-child { border-bottom: none; }
+        .history-score { font-weight: bold; color: var(--primary); }
+
+        /* Test & Result Screens */
+        .big-text { font-size: 24px; margin: 20px 0; color: #555; }
+        .answer-reveal { text-align: left; background: #fafafa; padding: 15px; margin: 15px 0; border-radius: 8px; max-height: 200px; overflow-y: auto; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        
+        <div id="screen-dashboard">
+            <div class="header-row">
+                <h1>📚 HR's Spelling Friend</h1>
+                <button class="btn-primary" onclick="showScreen('screen-create')">+ New List</button>
+            </div>
+            <div id="weeks-container">
+                <p style="color:#777; text-align:center; margin-top: 50px;">No lists yet. Click "+ New List" to start!</p>
+            </div>
+        </div>
+
+        <div id="screen-create" class="hidden">
+            <h2>Create New List</h2>
+            <p>Enter the Week Name (e.g., "Term 1 Week 4")</p>
+            <input type="text" id="new-week-name" placeholder="Week Name">
+            
+            <p>Select Language</p>
+            <select id="new-week-lang">
+                <option value="en-SG">English (Singapore)</option>
+                <option value="zh-CN">Chinese (Mandarin)</option>
+            </select>
+
+            <p>Enter words (one per line)</p>
+            <textarea id="new-week-words" placeholder="apple&#10;banana"></textarea>
+            
+            <div style="margin-top: 20px;">
+                <button class="btn-primary" onclick="saveNewList()">Save List</button>
+                <button class="btn-outline" onclick="showScreen('screen-dashboard')">Cancel</button>
+            </div>
+        </div>
+
+        <div id="screen-test" class="hidden">
+            <div class="header-row">
+                <h3 id="test-title">Testing...</h3>
+                <span id="test-counter" class="tag">1 / 10</span>
+            </div>
+            
+            <div style="text-align: center; padding: 40px 0;">
+                <button style="font-size: 24px; padding: 20px 40px;" class="btn-secondary" onclick="playCurrentWord()">🔊 Hear Word</button>
+                <p style="color: #888; margin-top: 20px;">Write it down on your paper.</p>
+            </div>
+
+            <div style="text-align: center;">
+                <button class="btn-primary" onclick="nextWord()">Next Word ➡</button>
+                <br><br>
+                <button class="btn-outline" onclick="exitTest()">Quit</button>
+            </div>
+        </div>
+
+        <div id="screen-reflection" class="hidden">
+            <h2>Test Complete! 🎉</h2>
+            <p>Please check your answers below:</p>
+            
+            <div id="answer-key" class="answer-reveal"></div>
+
+            <h3>Reflection Log</h3>
+            <label>Score (out of <span id="total-score-count"></span>):</label>
+            <input type="number" id="reflect-score" placeholder="e.g. 8">
+
+            <label>Which words do you need to improve on?</label>
+            <input type="text" id="reflect-tricky" placeholder="e.g. environment, rhythm">
+
+            <label>How did you feel? (Reflection)</label>
+            <textarea id="reflect-note" placeholder="I felt confident but forgot the silent letters..."></textarea>
+
+            <button class="btn-primary" onclick="saveReflection()">Save to Log</button>
+        </div>
+
+    </div>
+
+    <script>
+        // --- DATA MANAGEMENT ---
+        // We structure data as an Array of Objects. 
+        // Each Object is a "Week" containing metadata, word list, and an array of "Attempts" (history).
+        let appData = JSON.parse(localStorage.getItem('hrSpellingFriend_v1')) || [];
+        
+        let currentActiveWeekIndex = null;
+        let currentWordIndex = 0;
+        let currentWordList = [];
+        let currentLang = 'en-SG'; // Default to Singapore English
+
+        function saveData() {
+            localStorage.setItem('hrSpellingFriend_v1', JSON.stringify(appData));
+            renderDashboard();
+        }
+
+        // --- DASHBOARD LOGIC ---
+        function renderDashboard() {
+            const container = document.getElementById('weeks-container');
+            container.innerHTML = '';
+
+            if (appData.length === 0) {
+                container.innerHTML = '<p style="color:#777; text-align:center; margin-top: 50px;">No lists yet. Click "+ New List" to start!</p>';
+                return;
+            }
+
+            appData.forEach((week, index) => {
+                const card = document.createElement('div');
+                card.className = 'week-card';
+                
+                // Calculate latest score if exists
+                let lastScore = "No attempts yet";
+                if (week.history.length > 0) {
+                    const latest = week.history[week.history.length - 1];
+                    lastScore = `Last Score: ${latest.score}/${week.words.length}`;
+                }
+
+                // Friendly tag display
+                let langDisplay = "English (SG)";
+                if (week.lang === 'zh-CN') langDisplay = "Chinese";
+
+                // History HTML generator
+                let historyHTML = week.history.map(h => `
+                    <div class="history-item">
+                        <span style="color:#888; font-size:12px;">${h.date}</span><br>
+                        <span class="history-score">Score: ${h.score}/${week.words.length}</span><br>
+                        <em>Improve: ${h.tricky}</em><br>
+                        "${h.note}"
+                    </div>
+                `).join('');
+
+                card.innerHTML = `
+                    <div class="week-header">
+                        <div>
+                            <strong>${week.name}</strong> <span class="tag">${langDisplay}</span>
+                            <div style="font-size: 13px; color: #666; margin-top: 4px;">${week.words.length} words | ${lastScore}</div>
+                        </div>
+                        <button class="btn-danger" onclick="deleteWeek(${index})">Delete</button>
+                    </div>
+                    <div class="week-actions">
+                        <button class="btn-primary" onclick="startTestSetup(${index})">Start Test</button>
+                        <button class="btn-outline" onclick="toggleHistory(this)">View Logs</button>
+                    </div>
+                    <div class="history-log">${historyHTML || 'No history yet.'}</div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function toggleHistory(btn) {
+            const log = btn.parentElement.nextElementSibling;
+            if (log.style.display === 'block') {
+                log.style.display = 'none';
+                btn.innerText = 'View Logs';
+            } else {
+                log.style.display = 'block';
+                btn.innerText = 'Hide Logs';
+            }
+        }
+
+        function saveNewList() {
+            const name = document.getElementById('new-week-name').value;
+            const wordsRaw = document.getElementById('new-week-words').value;
+            const lang = document.getElementById('new-week-lang').value;
+
+            if (!name || !wordsRaw) { alert("Please fill in all fields"); return; }
+
+            const words = wordsRaw.split('\n').map(w => w.trim()).filter(w => w.length > 0);
+
+            const newWeek = {
+                id: Date.now(), // Unique ID
+                name: name,
+                lang: lang,
+                words: words,
+                history: [] // Stores scores and reflections
+            };
+
+            appData.push(newWeek);
+            saveData();
+            
+            // Clear inputs
+            document.getElementById('new-week-name').value = '';
+            document.getElementById('new-week-words').value = '';
+            showScreen('screen-dashboard');
+        }
+
+        function deleteWeek(index) {
+            if(confirm("Are you sure you want to delete this list and its history?")) {
+                appData.splice(index, 1);
+                saveData();
+            }
+        }
+
+        // --- TESTING LOGIC ---
+        function startTestSetup(index) {
+            currentActiveWeekIndex = index;
+            const week = appData[index];
+            currentWordList = week.words;
+            currentLang = week.lang;
+            currentWordIndex = 0;
+
+            document.getElementById('test-title').innerText = week.name;
+            updateCounter();
+            showScreen('screen-test');
+            setTimeout(playCurrentWord, 500);
+        }
+
+        function playCurrentWord() {
+            window.speechSynthesis.cancel();
+            const word = currentWordList[currentWordIndex];
+            const utterance = new SpeechSynthesisUtterance(word);
+            utterance.lang = currentLang;
+            utterance.rate = 0.9;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function nextWord() {
+            currentWordIndex++;
+            if (currentWordIndex < currentWordList.length) {
+                updateCounter();
+                playCurrentWord();
+            } else {
+                finishTest();
+            }
+        }
+
+        function updateCounter() {
+            document.getElementById('test-counter').innerText = `${currentWordIndex + 1} / ${currentWordList.length}`;
+        }
+
+        function exitTest() {
+            window.speechSynthesis.cancel();
+            showScreen('screen-dashboard');
+        }
+
+        // --- REFLECTION LOGIC ---
+        function finishTest() {
+            const week = appData[currentActiveWeekIndex];
+            
+            // Generate Answer Key List
+            const listDiv = document.getElementById('answer-key');
+            listDiv.innerHTML = week.words.map((w, i) => `<div>${i+1}. ${w}</div>`).join('');
+            
+            document.getElementById('total-score-count').innerText = week.words.length;
+            
+            // Clear inputs
+            document.getElementById('reflect-score').value = '';
+            document.getElementById('reflect-tricky').value = '';
+            document.getElementById('reflect-note').value = '';
+
+            showScreen('screen-reflection');
+        }
+
+        function saveReflection() {
+            const score = document.getElementById('reflect-score').value;
+            const tricky = document.getElementById('reflect-tricky').value;
+            const note = document.getElementById('reflect-note').value;
+
+            if (score === '') { alert("Please enter a score."); return; }
+
+            const newEntry = {
+                date: new Date().toLocaleDateString() + ' ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+                score: score,
+                tricky: tricky || "None",
+                note: note || "No reflection added."
+            };
+
+            appData[currentActiveWeekIndex].history.push(newEntry);
+            saveData(); // Save to local storage
+            showScreen('screen-dashboard');
+        }
+
+        // --- UTILITIES ---
+        function showScreen(screenId) {
+            ['screen-dashboard', 'screen-create', 'screen-test', 'screen-reflection'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(screenId).classList.remove('hidden');
+            
+            if (screenId === 'screen-dashboard') renderDashboard();
+        }
+
+        // Initialize
+        renderDashboard();
+
+    </script>
+</body>
+</html>
